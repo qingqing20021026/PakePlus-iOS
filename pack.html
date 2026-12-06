@@ -85,6 +85,18 @@
   </div>
 
   <div class="card">
+    <h2>三端共用一套设置 <span class="tag">推荐</span></h2>
+    <div class="switch">
+      <input type="checkbox" id="sharedMode" checked>
+      <label for="sharedMode" style="margin:0">网址、显示名、标识名、图标、权限、密码锁只填一次，三端共用</label>
+    </div>
+    <div class="hint" style="margin-top:8px">包名、版本号、窗口尺寸、目标系统始终按平台独立保存。关掉这个开关就回到三端各存一份。</div>
+    <div class="row" style="margin-top:10px">
+      <button class="secondary" id="syncAllBtn" type="button" style="flex:1">⇄ 同步到我另外两端</button>
+    </div>
+  </div>
+
+  <div class="card">
     <h2>测试网站 <span class="tag">在浏览器打开所填网址</span></h2>
     <div class="row">
       <button class="secondary" id="testOpen" type="button" style="flex:1">↗ 测试打开网站</button>
@@ -319,14 +331,28 @@ let settings = loadSettings();
 let platform = settings.platform || "ios";
 let extLink = "app";
 let lockEnabled = false;
+let userCancelled = false;
+let sharedMode = settings.shared_mode !== false;
+// 与桌面工具一致：这些字段三端共用，其余（包名/版本/窗口/目标系统）按平台独立
+const SHARED_KEYS = ["name", "showName", "webUrl", "debug", "permissions", "externalLink", "lock"];
 
 function loadSettings(){
-  try{ return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }
-  catch(e){ return {}; }
+  try{
+    const s = JSON.parse(localStorage.getItem(LS_KEY));
+    return (s && typeof s === "object") ? s : {};
+  }catch(e){ return {}; }
 }
 function persist(){
-  if($("saveToken").checked){ localStorage.setItem(LS_KEY, JSON.stringify(settings)); }
-  else{ localStorage.removeItem(LS_KEY); }
+  // 配置永远保存；令牌只在勾了「记住令牌」时保存
+  const copy = Object.assign({}, settings);
+  if(!$("saveToken").checked){ delete copy.token; }
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(copy)); }
+  catch(e){ log("本机存储写入失败（可能是隐私模式），本次配置只在当前页面有效。"); }
+}
+function pickShared(sec){
+  const o = {};
+  SHARED_KEYS.forEach(k => { if(k in sec) o[k] = sec[k]; });
+  return o;
 }
 function plat(){ return PLATFORMS[platform]; }
 function isDesktop(){ return plat().kind === "desktop"; }
@@ -394,6 +420,12 @@ function fillLock(sec, phone){
   $("hoursRow").style.display = $("lockMode").value === "hours" ? "flex" : "none";
 }
 
+function clampNum(v, def, min, max){
+  const n = Number(v);
+  if(!isFinite(n) || n <= 0) return def;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
 function readForm(){
   const targets = {
     build_windows_x86_64: $("t_win_x64").checked,
@@ -414,8 +446,8 @@ function readForm(){
     externalLink: extLink,
     lock: readLock(),
     window: {
-      width: Number($("winWidth").value) || 800,
-      height: Number($("winHeight").value) || 600,
+      width: clampNum($("winWidth").value, 800, 320, 8000),
+      height: clampNum($("winHeight").value, 600, 240, 8000),
       resizable: $("winResizable").checked
     }
   };
@@ -426,7 +458,12 @@ function fillForm(){
   const p = plat();
   $("owner").value = settings.owner || "qingqing20021026";
   $("repo").value = (settings.repos || {})[platform] || p.repo;
-  const sec = (settings.platforms || {})[platform] || {};
+  $("sharedMode").checked = sharedMode;
+  let sec = Object.assign({}, (settings.platforms || {})[platform] || {});
+  if(sharedMode && settings.shared){
+    // 共用模式：网址/名字/标识/权限/密码锁以共用那份为准，包名版本窗口仍按平台
+    sec = Object.assign(sec, pickShared(settings.shared));
+  }
   $("webUrl").value   = sec.webUrl   || "";
   $("showName").value = sec.showName || "";
   $("name").value     = sec.name     || "";
@@ -488,15 +525,49 @@ function showResult(asset){
   const a = $("pkgLink"); a.href = asset.browser_download_url; a.textContent = asset.browser_download_url;
 }
 
-function switchPlatform(p){
+function saveCurrent(){
   const cur = readForm();
   settings.platforms = settings.platforms || {};
-  settings.platforms[platform] = Object.assign(cur.section, { targets: cur.targets });
+  settings.platforms[platform] = Object.assign({}, cur.section, { targets: cur.targets });
   settings.repos = settings.repos || {};
-  settings.repos[platform] = cur.repo;
+  settings.repos[platform] = cur.repo || plat().repo;
+  if(cur.owner) settings.owner = cur.owner;
+  settings.shared_mode = sharedMode;
+  if(sharedMode){
+    settings.shared = Object.assign({}, settings.shared || {}, pickShared(cur.section));
+    // 顺手写进另外两端的记录：切过去看到的就是同一份，不会一边改一边丢
+    Object.keys(PLATFORMS).forEach(k => {
+      if(k === platform) return;
+      settings.platforms[k] = Object.assign({}, settings.platforms[k] || {}, pickShared(cur.section));
+    });
+  }
+  persist();
+  return cur;
+}
+
+function switchPlatform(p){
+  saveCurrent();
   platform = p; settings.platform = p;
   fillForm();
 }
+
+$("sharedMode").onchange = () => {
+  sharedMode = $("sharedMode").checked;
+  settings.shared_mode = sharedMode;
+  if(sharedMode){
+    settings.shared = Object.assign({}, settings.shared || {}, pickShared(readForm().section));
+    log("已开启三端共用：以后网址、显示名、标识名、权限、密码锁只填一次。");
+  }else{
+    log("已关闭三端共用：三个平台各存一份设置，互不影响。");
+  }
+  persist();
+};
+$("syncAllBtn").onclick = () => {
+  if(!sharedMode){ alert("先打开上面的「三端共用一套设置」开关，再点同步。"); return; }
+  saveCurrent();
+  const others = Object.keys(PLATFORMS).filter(k => k !== platform).length;
+  log("已把当前设置同步到另外 " + others + " 端（只改本机保存；哪端要出包，就切过去点打包）。");
+};
 
 $("segIos").onclick = () => { if(platform !== "ios") switchPlatform("ios"); };
 $("segAndroid").onclick = () => { if(platform !== "android") switchPlatform("android"); };
@@ -524,8 +595,11 @@ $("toggleShow").onclick = () => {
 $("saveBtn").onclick = () => {
   settings.token = $("token").value.trim();
   settings.owner = $("owner").value.trim();
-  if($("saveToken").checked){ persist(); } else { localStorage.removeItem(LS_KEY); }
-  log("令牌已保存到本机浏览器。");
+  if(!settings.token){ alert("令牌是空的，请先粘贴 ghp_ 开头的令牌"); return; }
+  persist();
+  log($("saveToken").checked
+    ? "令牌已保存到本机浏览器（下次打开自动带出）。"
+    : "令牌本次有效，未保存到本机（勾上「记住令牌」才会保存）。配置已经存好了。");
 };
 
 let iconDataUrl = null;
@@ -557,6 +631,7 @@ $("readBtn").onclick = async () => {
   const { owner, repo } = readForm();
   const token = $("token").value.trim();
   if(!token){ alert("请先填写令牌"); return; }
+  if(!owner || !repo){ alert("请先填写账号和仓库名"); return; }
   log("正在从仓库读取配置……");
   try{
     const r = await api("GET", `${API}/repos/${owner}/${repo}/contents/${CONFIG_PATH}?ref=${BRANCH}`, token);
@@ -572,23 +647,48 @@ $("readBtn").onclick = async () => {
     extLink = sec.externalLink || "app";
     syncExtLink();
     if(sec.window){ $("winWidth").value=sec.window.width||800; $("winHeight").value=sec.window.height||600; $("winResizable").checked=sec.window.resizable!==false; }
+    // 读回来的内容也写进本机保存，切平台或刷新页面不会丢
+    settings.platforms = settings.platforms || {};
+    settings.platforms[platform] = Object.assign({}, sec, { targets: (settings.platforms[platform]||{}).targets });
+    if(sharedMode){
+      settings.shared = Object.assign({}, settings.shared || {}, pickShared(sec));
+      Object.keys(PLATFORMS).forEach(k => {
+        if(k !== platform) settings.platforms[k] = Object.assign({}, settings.platforms[k]||{}, pickShared(sec));
+      });
+    }
+    settings.shared_mode = sharedMode;
+    settings.owner = owner;
+    settings.repos = Object.assign({}, settings.repos || {}, { [platform]: repo });
+    persist();
     log("读取完成，已填充到表单。");
   }catch(e){ log("读取失败：" + e.message); }
 };
+
+function validate(section, targets){
+  if(!/^https?:\/\/[^\s]+$/i.test(section.webUrl))
+    return "网站网址要写成完整地址：以 http:// 或 https:// 开头，中间不能有空格";
+  if(!section.name) return "应用标识不能为空（英文 / 数字 / 横线）";
+  if(!/^[A-Za-z0-9-]+$/.test(section.name)) return "应用标识只能用英文、数字和横线";
+  if(!section.id) return "包名不能为空";
+  if(!/^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$/.test(section.id))
+    return "包名要像 com.公司.应用 这样：只能英文、数字、横线，用点分隔";
+  if(section.version && !/^\d+(\.\d+)*$/.test(section.version)) return "版本号只能填数字和点，例如 1.0.0";
+  if(section.lock.enabled && !section.lock.password) return "启用了启动密码锁，但密码没填";
+  if(isDesktop() && !Object.keys(targets).some(k => targets[k]))
+    return "桌面端至少要勾选一个要编译的系统";
+  return "";
+}
 
 $("packBtn").onclick = async () => {
   const form = readForm();
   const token = $("token").value.trim();
   if(!token){ alert("请先填写令牌"); return; }
-  if(!/^https?:\/\//i.test(form.section.webUrl)){ alert("网站网址需要以 http:// 或 https:// 开头"); return; }
-  if(!form.section.name || !form.section.id){ alert("应用标识名和包名不能为空"); return; }
+  const bad = validate(form.section, form.targets);
+  if(bad){ alert(bad); log("检查没通过：" + bad); return; }
 
-  settings.token = token; settings.owner = form.owner;
-  settings.platforms = settings.platforms || {};
-  settings.platforms[platform] = form.section;
-  settings.repos = settings.repos || {};
-  settings.repos[platform] = form.repo;
-  persist();
+  userCancelled = false;
+  settings.token = token;
+  saveCurrent();
 
   $("packBtn").disabled = true;
   $("result").style.display = "none";
@@ -678,16 +778,33 @@ $("packBtn").onclick = async () => {
       runId = await waitNewRun(owner, repo, token, beforeMax);
     }
 
-    rememberActive({ owner: owner, repo: repo, platform: platform, runId: runId, created: Date.now() });
-    $("cancelBtn").style.display = "inline-block";
-    log("5/6 等待编译完成……");
-    const conclusion = await waitFinish(owner, repo, token, runId);
-    $("cancelBtn").style.display = "none";
-    clearActive();
-    if(conclusion !== "success"){
-      log("编译未成功，结论：" + conclusion + "。可去 Actions 页面查看报错。");
-      if(conclusion === "failure") log("提示：若是排队太久（GitHub 约 15 分钟没分到机器会自动取消），过几分钟再点一次打包即可。");
-      return;
+    let conclusion = "";
+    for(let attempt = 1; attempt <= 2; attempt++){
+      rememberActive({ owner: owner, repo: repo, platform: platform, runId: runId, created: Date.now() });
+      $("cancelBtn").style.display = "inline-block";
+      log("5/6 等待编译完成" + (attempt > 1 ? "（第 " + attempt + " 次尝试）" : "") + "……");
+      conclusion = await waitFinish(owner, repo, token, runId);
+      $("cancelBtn").style.display = "none";
+      clearActive();
+      if(conclusion === "cancelled" && platform === "ios" && !userCancelled && attempt === 1){
+        log("iOS 任务被取消（多半是 Mac 编译机排队太久，被 GitHub 自动取消），正在自动重排一次……");
+        let beforeMax2 = 0;
+        const rr = await api("GET", `${API}/repos/${owner}/${repo}/actions/workflows/${WORKFLOW}/runs?per_page=5`, token);
+        if(rr.status === 200 && rr.data && rr.data.workflow_runs && rr.data.workflow_runs.length){
+          beforeMax2 = Math.max.apply(null, rr.data.workflow_runs.map(x => x.id));
+        }
+        const rb = await api("POST", `${API}/repos/${owner}/${repo}/actions/workflows/${WORKFLOW}/dispatches`, token, { ref: BRANCH });
+        if(![200,204].includes(rb.status)){ log("重新触发失败：HTTP " + rb.status); break; }
+        runId = await waitNewRun(owner, repo, token, beforeMax2);
+        continue;
+      }
+      if(conclusion !== "success"){
+        log("编译未成功，结论：" + conclusion + "。可去 Actions 页面查看报错。");
+        if(conclusion === "cancelled") log("提示：多是 Mac 机器排队过久被自动取消，过几分钟再点一次打包即可。");
+        if(conclusion === "failure") log("提示：点「刷新监控」可看仓库最近一次编译状态，去 Actions 页面能看到具体哪一步红了。");
+        return;
+      }
+      break;
     }
 
     log("6/6 编译成功，正在获取安装包下载地址……");
@@ -731,8 +848,9 @@ async function waitNewRun(owner, repo, token, beforeMaxId, timeout=180){
   while(Date.now() < deadline){
     const r = await api("GET", `${API}/repos/${owner}/${repo}/actions/workflows/${WORKFLOW}/runs?per_page=5`, token);
     if(r.status === 200 && r.data && r.data.workflow_runs && r.data.workflow_runs.length){
-      const run = r.data.workflow_runs[0];
-      if(run.id !== beforeMaxId) return run.id;
+      // 只认比触发前更大的 id，避免把别人排队的旧任务当成本次提交
+      const run = r.data.workflow_runs.find(x => x.id > beforeMaxId);
+      if(run) return run.id;
     }
     await sleep(5000);
   }
@@ -817,15 +935,16 @@ async function loadQuota(){
   const labels = { ios: "iOS·IPA", android: "安卓·APK", desktop: "桌面端" };
   for(const key of Object.keys(PLATFORMS)){
     const p = PLATFORMS[key];
+    const repoName = (settings.repos || {})[key] || p.repo;
     try{
-      const r = await api("GET", `${API}/repos/${owner}/${p.repo}/actions/runs?per_page=1`, token);
+      const r = await api("GET", `${API}/repos/${owner}/${repoName}/actions/runs?per_page=1`, token);
       if(r.status === 200 && r.data && r.data.workflow_runs && r.data.workflow_runs.length){
         const run = r.data.workflow_runs[0];
         const [label, cls] = statusOf(run);
-        lines.push(`<div class="quota-line"><span>${escapeHtml(labels[key])}（${escapeHtml(p.repo)}）</span>` +
+        lines.push(`<div class="quota-line"><span>${escapeHtml(labels[key])}（${escapeHtml(repoName)}）</span>` +
           `<span class="st ${cls}">${label}</span><span class="hint">${escapeHtml(fmtTime(run.created_at))}</span></div>`);
       } else {
-        lines.push(`<div class="quota-line">${escapeHtml(labels[key])}（${escapeHtml(p.repo)}）：暂无编译记录</div>`);
+        lines.push(`<div class="quota-line">${escapeHtml(labels[key])}（${escapeHtml(repoName)}）：暂无编译记录</div>`);
       }
     }catch(e){
       lines.push(`<div class="quota-line">${escapeHtml(labels[key])}：获取失败 ${escapeHtml(e.message)}</div>`);
@@ -841,6 +960,7 @@ $("cancelBtn").onclick = async () => {
   const token = $("token").value.trim();
   if(!token){ alert("请先填写令牌"); return; }
   if(!confirm("确定取消当前排队 / 编译中的任务？")) return;
+  userCancelled = true;
   const ok = await cancelRun(a.owner, a.repo, token, a.runId);
   log(ok ? "已请求取消任务 #" + a.runId : "取消失败，任务可能已经结束");
   clearActive();
