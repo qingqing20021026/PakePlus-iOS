@@ -425,6 +425,7 @@ let platform = settings.platform || "ios";
 let extLink = "app";
 let lockEnabled = false;
 let userCancelled = false;
+let packing = false;   // 防止连点 / 批量与单端互相打断
 let sharedMode = settings.shared_mode !== false;
 // 与桌面工具一致：这些字段三端共用，其余（包名/版本/窗口/目标系统）按平台独立
 const SHARED_KEYS = ["name", "showName", "webUrl", "debug", "permissions", "externalLink", "lock"];
@@ -603,7 +604,12 @@ async function api(method, url, token, body){
   if(token) headers["Authorization"] = "Bearer " + token;
   let data = null;
   if(body !== undefined){ data = JSON.stringify(body); headers["Content-Type"]="application/json"; }
-  const resp = await fetch(url, { method, headers, body: data });
+  let resp;
+  try{
+    resp = await fetch(url, { method, headers, body: data });
+  }catch(e){
+    throw new Error("网络连不上 GitHub，检查网络 / 代理后重试（" + ((e && e.message) || "连接失败") + "）");
+  }
   const text = await resp.text();
   let json = null; try{ json = text ? JSON.parse(text) : null; }catch(e){}
   return { status: resp.status, data: json, raw: text };
@@ -793,12 +799,14 @@ function setBusy(on){
 
 async function packCurrent(opts){
   opts = opts || {};
+  if(packing) return "已在打包中，请等这次跑完";
   const form = readForm();
   const token = $("token").value.trim();
   if(!token){ alert("请先填写令牌"); return "未开始（缺少令牌）"; }
   const bad = validate(form.section, form.targets);
   if(bad){ alert(bad); log("检查没通过：" + bad); return "未开始（" + bad + "）"; }
 
+  packing = true;
   userCancelled = false;
   settings.token = token;
   saveCurrent();
@@ -945,6 +953,7 @@ async function packCurrent(opts){
     log("出错：" + e.message);
     return "出错：" + e.message;
   }finally{
+    packing = false;
     if(!opts.batch) setBusy(false);
     $("cancelBtn").style.display = "none";
   }
@@ -1053,7 +1062,7 @@ async function waitNewRun(owner, repo, token, beforeMaxId, timeout=180){
 
 async function waitFinish(owner, repo, token, runId, onProgress){
   const start = Date.now();
-  let lastPhase = "", lastMin = -1;
+  let lastPhase = "", lastMin = -1, miss = 0, warned = false;
   while(true){
     const elapsed = (Date.now() - start) / 1000;
     if(elapsed > 3600) throw new Error("已等待 60 分钟仍未结束，请稍后在监控里查看");
@@ -1061,8 +1070,18 @@ async function waitFinish(owner, repo, token, runId, onProgress){
     try{
       const r = await api("GET", `${API}/repos/${owner}/${repo}/actions/runs/${runId}`, token);
       if(r.status === 200) d = r.data;
-    }catch(e){}
-    if(d){
+      else if(r.status === 401) throw new Error("令牌失效了，重新填一个令牌再试");
+    }catch(e){
+      if(/令牌失效/.test(e.message)) throw e;
+      d = null;
+    }
+    if(!d){
+      miss++;
+      if(miss >= 12 && !warned){
+        warned = true;
+        log("⚠️ 连续 " + miss + " 次拿不到任务状态（网络不稳或被限流），仍在继续重试，不用重新点打包。");
+      }
+    } else if(d){
       if(d.status === "completed") return d.conclusion;
       const mins = Math.floor(elapsed / 60);
       const phase = (d.status === "queued" || d.status === "waiting") ? "queued" : "running";
