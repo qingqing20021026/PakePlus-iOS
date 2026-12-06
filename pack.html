@@ -664,6 +664,18 @@ $("readBtn").onclick = async () => {
   }catch(e){ log("读取失败：" + e.message); }
 };
 
+function explainHttp(status, raw){
+  const s = String(raw || "");
+  if(/verify your email|email address/i.test(s))
+    return "GitHub 要求先验证账号邮箱才能跑编译：打开 https://github.com/settings/emails 点验证链接，再点一次打包（配置都在）";
+  if(/actions has been disabled/i.test(s))
+    return "这个仓库的 Actions 被 GitHub 禁用了（fork 仓库常见），换普通仓库或在仓库 Settings → Actions 里重新允许";
+  const m = {401:"令牌无效或已过期，重新生成一个", 403:"令牌权限不足（要勾 repo + workflow）",
+             404:"找不到仓库或文件，检查账号 / 仓库名 / 分支", 409:"配置刚被别处改过，重试一次",
+             422:"GitHub 拒绝了这次提交"};
+  return (m[status] || ("HTTP " + status)) + (s ? "（" + s.slice(0, 120) + "）" : "");
+}
+
 function validate(section, targets){
   if(!/^https?:\/\/[^\s]+$/i.test(section.webUrl))
     return "网站网址要写成完整地址：以 http:// 或 https:// 开头，中间不能有空格";
@@ -729,7 +741,7 @@ $("packBtn").onclick = async () => {
     const content = b64Encode(JSON.stringify(oldCfg, null, 4));
     r = await api("PUT", `${API}/repos/${owner}/${repo}/contents/${CONFIG_PATH}`, token,
       { message: "update " + sectionKey + " config: " + section.showName, content, sha, branch: BRANCH });
-    if(![200,201].includes(r.status)) throw new Error("提交配置失败 HTTP " + r.status + " " + (r.raw||""));
+    if(![200,201].includes(r.status)) throw new Error("提交配置失败：" + explainHttp(r.status, r.raw));
     log("配置已提交。");
 
     if(iconDataUrl){
@@ -773,7 +785,7 @@ $("packBtn").onclick = async () => {
         Object.keys(targets).forEach(k => { dispatchBody.inputs[k] = targets[k] ? "true" : "false"; });
       }
       r = await api("POST", `${API}/repos/${owner}/${repo}/actions/workflows/${WORKFLOW}/dispatches`, token, dispatchBody);
-      if(![200,204].includes(r.status)) throw new Error("触发编译失败 HTTP " + r.status + " " + (r.raw||""));
+      if(![200,204].includes(r.status)) throw new Error("触发编译失败：" + explainHttp(r.status, r.raw));
       log("编译已触发，正在等 GitHub 分配编译机……");
       runId = await waitNewRun(owner, repo, token, beforeMax);
     }
@@ -800,6 +812,12 @@ $("packBtn").onclick = async () => {
       }
       if(conclusion !== "success"){
         log("编译未成功，结论：" + conclusion + "。可去 Actions 页面查看报错。");
+        if(conclusion === "startup_failure"){
+          log("GitHub 直接拒绝启动这个任务，问题在账号或仓库，不在你的配置：");
+          log("  ① 账号邮箱没验证 —— 打开 https://github.com/settings/emails 点验证链接（最常见）");
+          log("  ② 仓库的 Actions 被禁用 —— 仓库 Settings → Actions 里重新允许");
+          log("处理好直接再点一次打包，配置都还在。");
+        }
         if(conclusion === "cancelled") log("提示：多是 Mac 机器排队过久被自动取消，过几分钟再点一次打包即可。");
         if(conclusion === "failure") log("提示：点「刷新监控」可看仓库最近一次编译状态，去 Actions 页面能看到具体哪一步红了。");
         return;
