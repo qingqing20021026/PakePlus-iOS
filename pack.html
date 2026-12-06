@@ -4,71 +4,161 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#1f6feb">
+<meta name="theme-color" content="#0a84ff">
+<meta name="color-scheme" content="light dark">
 <title>网页打包工具 · IPA / APK / 桌面端</title>
 <style>
   :root{
-    --bg:#eef1f7; --card:#fff; --line:#e6e9ef; --txt:#161b22; --sub:#57606a;
-    --blue:#1f6feb; --blue-d:#1a5cd0; --green:#1a7f37; --red:#cf222e; --radius:16px;
-    --shadow:0 2px 10px rgba(16,24,40,.07);
+    --glass:rgba(255,255,255,.52); --glass-strong:rgba(255,255,255,.74);
+    --glass-line:rgba(255,255,255,.78); --txt:#0b1220; --sub:#5b6472;
+    --tint:#0a84ff; --tint-d:#0060df; --green:#1a7f37; --red:#d70015;
+    --radius:26px; --radius-sm:16px;
+    --blur:blur(26px) saturate(180%);
+    --shadow:0 10px 30px rgba(16,24,40,.10), 0 2px 8px rgba(16,24,40,.06);
+    --inner:inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.25);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --glass:rgba(30,33,40,.55); --glass-strong:rgba(42,46,55,.72);
+      --glass-line:rgba(255,255,255,.14); --txt:#f2f5fa; --sub:#a6aebb;
+      --shadow:0 12px 34px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.35);
+      --inner:inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(0,0,0,.35);
+    }
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:var(--bg);color:var(--txt);
-    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-    padding:14px 14px calc(28px + env(safe-area-inset-bottom));}
-  h1{font-size:20px;margin:4px 0 4px}
-  .sub{font-size:13px;color:var(--sub);margin-bottom:14px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:15px;margin-bottom:14px;box-shadow:var(--shadow)}
-  .card h2{font-size:14px;margin:0 0 12px;color:var(--txt);font-weight:700;display:flex;align-items:center;gap:6px}
-  .card h2 .tag{font-size:11px;font-weight:500;color:var(--sub);background:#f0f3f8;border-radius:999px;padding:2px 9px}
-  label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
-  input[type=text],input[type=password],input[type=number],select{width:100%;padding:11px 12px;font-size:16px;border:1px solid var(--line);
-    border-radius:11px;background:#fafbfc;color:var(--txt)}
-  input:focus,select:focus{outline:none;border-color:var(--blue);background:#fff}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;color:var(--txt);min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:calc(18px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(1100px 780px at 10% -10%,#b6d3ff 0%,transparent 55%),
+      radial-gradient(900px 700px at 108% 6%,#ffd2e8 0%,transparent 55%),
+      radial-gradient(1000px 900px at 46% 112%,#d8c9ff 0%,transparent 60%),
+      linear-gradient(180deg,#eef3fb,#e6ebf5 60%,#eef1f7);
+    background-attachment:fixed;
+  }
+  @media (prefers-color-scheme:dark){
+    body{background:
+      radial-gradient(1100px 780px at 10% -10%,#17304f 0%,transparent 55%),
+      radial-gradient(900px 700px at 108% 6%,#43203b 0%,transparent 55%),
+      radial-gradient(1000px 900px at 46% 112%,#282246 0%,transparent 60%),
+      linear-gradient(180deg,#0a0d13,#0e1219 60%,#0a0d13);
+      background-attachment:fixed}
+  }
+  h1{font-size:26px;line-height:1.2;margin:6px 0 6px;letter-spacing:.3px;font-weight:800;
+    background:linear-gradient(120deg,#0a84ff,#7b61ff 55%,#ff5ea8);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{font-size:13px;color:var(--sub);margin-bottom:16px;line-height:1.6}
+  .card{
+    background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--radius);
+    padding:16px;margin-bottom:14px;box-shadow:var(--shadow),var(--inner);
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  }
+  .card h2{font-size:14px;margin:0 0 12px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .card h2 .tag{font-size:11px;font-weight:500;color:var(--sub);background:rgba(255,255,255,.55);
+    border:1px solid var(--glass-line);border-radius:999px;padding:2px 9px}
+  @media (prefers-color-scheme:dark){ .card h2 .tag{background:rgba(255,255,255,.1)} }
+  label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
+  input[type=text],input[type=password],input[type=number],select{
+    width:100%;padding:13px 14px;font-size:16px;border-radius:var(--radius-sm);
+    border:1px solid var(--glass-line);background:var(--glass-strong);color:var(--txt);
+    box-shadow:inset 0 1px 2px rgba(16,24,40,.06);
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+    transition:border-color .18s,box-shadow .18s;
+  }
+  input:focus,select:focus{outline:none;border-color:rgba(10,132,255,.75);
+    box-shadow:0 0 0 4px rgba(10,132,255,.18),inset 0 1px 2px rgba(16,24,40,.06)}
   .row{display:flex;gap:10px;align-items:center}
-  .row > div{flex:1}
+  .row > div{flex:1;min-width:0}
   .row label{margin:0}
-  .btns{display:flex;flex-direction:column;gap:10px;margin:6px 0}
-  button{font-size:16px;font-weight:600;border:0;border-radius:13px;padding:13px 14px;cursor:pointer}
-  .primary{background:var(--blue);color:#fff}
-  .primary:active{background:var(--blue-d)}
-  .secondary{background:#eef1f5;color:var(--txt)}
-  .ghost{background:transparent;color:var(--blue);padding:8px}
-  button:disabled{opacity:.5;cursor:not-allowed}
-  .log{background:#0d1117;color:#c9d1d9;border-radius:12px;padding:12px;font-size:12.5px;
-    white-space:pre-wrap;word-break:break-word;min-height:90px;max-height:220px;overflow:auto}
-  .result{margin-top:10px;padding:12px;border:1px solid #b7e3c2;background:#f0fbf2;border-radius:12px}
-  .result .name{font-weight:600;color:var(--green);font-size:15px}
-  .result .size{color:var(--sub);font-size:13px;margin-top:2px}
-  .link{display:inline-block;margin-top:8px;color:var(--blue);font-size:14px;word-break:break-all}
-  .hint{font-size:12px;color:var(--sub);line-height:1.7;margin-top:6px}
-  .status-pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#eef1f5;color:var(--sub)}
+  .btns{display:flex;flex-direction:column;gap:11px;margin:8px 0}
+  button{
+    font-size:16px;font-weight:600;border:0;padding:14px 16px;border-radius:18px;cursor:pointer;
+    transition:transform .14s ease,box-shadow .22s ease,background .22s ease;
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+    font-family:inherit;
+  }
+  button:active{transform:scale(.975)}
+  .primary{color:#fff;
+    background:linear-gradient(180deg,rgba(70,160,255,.96),rgba(10,132,255,.94));
+    box-shadow:0 8px 22px rgba(10,132,255,.34),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.08)}
+  .primary:active{background:linear-gradient(180deg,rgba(40,128,232,.98),rgba(0,96,220,.96))}
+  .hero{padding:18px;border-radius:22px;font-size:17px;letter-spacing:.2px;color:#fff;
+    background:linear-gradient(160deg,rgba(96,206,255,.96),rgba(10,132,255,.96) 46%,rgba(126,92,255,.94));
+    box-shadow:0 16px 36px rgba(64,120,255,.38),inset 0 1px 0 rgba(255,255,255,.62),inset 0 -1px 0 rgba(0,0,0,.1)}
+  .hero small{display:block;font-size:11.5px;font-weight:500;opacity:.9;margin-top:5px;letter-spacing:0}
+  .secondary{color:var(--txt);background:var(--glass-strong);border:1px solid var(--glass-line);
+    box-shadow:var(--inner),0 4px 14px rgba(16,24,40,.08)}
+  .ghost{background:transparent;color:var(--tint);padding:10px;box-shadow:none}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .log{
+    background:rgba(11,14,20,.86);color:#dbe3ee;border-radius:18px;padding:13px;font-size:12.5px;
+    line-height:1.6;white-space:pre-wrap;word-break:break-word;min-height:96px;max-height:240px;
+    overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid rgba(255,255,255,.09);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08)
+  }
+  .result{margin-top:12px;padding:14px;border-radius:var(--radius-sm);
+    border:1px solid rgba(26,127,55,.28);background:rgba(232,255,240,.62);
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+  @media (prefers-color-scheme:dark){ .result{background:rgba(24,58,38,.5);border-color:rgba(80,220,140,.28)} }
+  .result .name{font-weight:700;color:var(--green);font-size:15px}
+  @media (prefers-color-scheme:dark){ .result .name{color:#5ee08f} }
+  .result .size{color:var(--sub);font-size:13px;margin-top:3px}
+  .link{display:inline-block;margin-top:8px;color:var(--tint);font-size:13.5px;word-break:break-all}
+  .hint{font-size:12px;color:var(--sub);line-height:1.7;margin-top:8px}
+  .status-pill{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--glass-strong);color:var(--sub)}
   .quota-line{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:13px;flex-wrap:wrap}
-  .quota-line .st{font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}
-  .st-success{background:#e6f4ea;color:#1a7f37}
-  .st-failure{background:#fde8ea;color:#cf222e}
-  .st-running{background:#e7f0fd;color:#1f6feb}
-  .st-cancel{background:#eef1f5;color:#57606a}
-  .seg{display:flex;background:#e9edf3;border-radius:13px;padding:4px;gap:4px}
-  .seg button{flex:1;padding:10px 6px;font-size:14px;background:transparent;color:var(--sub);border-radius:10px}
-  .seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(16,24,40,.14)}
+  .quota-line .st{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+  .st-success{background:rgba(52,199,89,.18);color:#1a7f37}
+  .st-failure{background:rgba(255,59,48,.16);color:#c1121f}
+  .st-running{background:rgba(10,132,255,.16);color:#0060df}
+  .st-cancel{background:rgba(120,130,145,.16);color:var(--sub)}
+  @media (prefers-color-scheme:dark){
+    .st-success{color:#5ee08f}.st-failure{color:#ff7b72}.st-running{color:#79b8ff}
+    .opt.on{color:#79b8ff;background:rgba(10,132,255,.24);border-color:rgba(90,170,255,.55)}
+    .status-pill{background:rgba(255,255,255,.1)}
+  }
+  .seg{display:flex;gap:4px;padding:4px;border-radius:16px;
+    background:rgba(255,255,255,.34);border:1px solid var(--glass-line);
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+  @media (prefers-color-scheme:dark){ .seg{background:rgba(255,255,255,.07)} }
+  .seg button{flex:1;padding:11px 6px;font-size:13.5px;color:var(--sub);background:transparent;
+    border-radius:13px;box-shadow:none;font-weight:600}
+  .seg button.on{color:var(--txt);background:var(--glass-strong);
+    box-shadow:0 4px 14px rgba(16,24,40,.14),var(--inner)}
   .perm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .perm-item{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:#fafbfc}
-  .perm-item input{width:18px;height:18px;accent-color:var(--blue)}
-  .perm-item .pl{font-size:14px}
-  .switch{display:flex;align-items:center;gap:9px;margin-top:10px;font-size:14px}
-  .switch input{width:18px;height:18px;accent-color:var(--blue)}
-  .toggle{position:relative;width:46px;height:27px;border-radius:999px;background:#d0d7de;transition:.2s;flex:none}
-  .toggle.on{background:var(--blue)}
-  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-  .toggle.on::after{left:22px}
+  .perm-item{display:flex;align-items:center;gap:10px;border:1px solid var(--glass-line);
+    border-radius:var(--radius-sm);padding:12px;background:var(--glass);
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+  .perm-item input{width:19px;height:19px;accent-color:var(--tint);flex:none}
+  .perm-item .pl{font-size:13.5px;line-height:1.3}
+  .switch{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
+  .switch input{width:19px;height:19px;accent-color:var(--tint);flex:none}
+  .toggle{position:relative;width:50px;height:30px;border-radius:999px;flex:none;
+    background:rgba(120,130,145,.38);transition:background .24s ease;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}
+  .toggle.on{background:linear-gradient(180deg,#3ba0ff,#0a84ff);
+    box-shadow:0 2px 8px rgba(10,132,255,.45),inset 0 1px 0 rgba(255,255,255,.4)}
+  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+    background:#fff;transition:left .24s cubic-bezier(.34,1.3,.64,1);
+    box-shadow:0 2px 6px rgba(0,0,0,.28),inset 0 -1px 0 rgba(0,0,0,.06)}
+  .toggle.on::after{left:23px}
   .opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
-  .opt{border:1px solid var(--line);border-radius:12px;padding:11px;text-align:center;font-size:14px;background:#fafbfc}
-  .opt.on{border-color:var(--blue);background:#eef5ff;color:var(--blue);font-weight:600}
+  .opt{border:1px solid var(--glass-line);border-radius:var(--radius-sm);padding:12px;text-align:center;
+    font-size:13.5px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+  .opt.on{border-color:rgba(10,132,255,.6);background:rgba(10,132,255,.14);color:var(--tint-d);font-weight:600}
   .hidden{display:none !important}
   .file-row{display:flex;align-items:center;gap:10px;margin-top:8px}
-  .file-row input[type=file]{flex:1;font-size:13px}
+  .file-row input[type=file]{flex:1;font-size:13px;min-width:0}
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    .card,.perm-item,.opt,.seg,.log,input[type=text],input[type=password],input[type=number],select,
+    .secondary,.status-pill,.result{background-color:rgba(247,249,252,.96)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important}
+  }
 </style>
 </head>
 <body>
@@ -269,6 +359,7 @@
 
   <div class="btns">
     <button class="secondary" id="readBtn">从仓库读取当前配置</button>
+    <button class="primary hero" id="packAllBtn">🚀 一键打包三端<small>iOS → 安卓 → 桌面，依次排队编译</small></button>
     <button class="primary" id="packBtn">保存配置并云端打包</button>
     <button class="ghost" id="releasesBtn">打开 Releases 下载页</button>
     <button class="ghost" id="resumeBtn" style="display:none">继续等待上次任务</button>
@@ -303,10 +394,12 @@ const BRANCH = "main";
 const API = "https://api.github.com";
 
 const PLATFORMS = {
-  ios:     { repo: "PakePlus-iOS",      section: "ios",     ext: ".ipa", kind: "mobile" },
-  android: { repo: "PakePlus-Android",  section: "android", ext: ".apk", kind: "mobile" },
-  desktop: { repo: "PakePlus",          section: "desktop", ext: null,    kind: "desktop" }
+  ios:     { repo: "PakePlus-iOS",      section: "ios",     ext: ".ipa", kind: "mobile",  label: "iPhone · IPA" },
+  android: { repo: "PakePlus-Android",  section: "android", ext: ".apk", kind: "mobile",  label: "安卓 · APK" },
+  desktop: { repo: "PakePlus",          section: "desktop", ext: null,    kind: "desktop", label: "桌面端" }
 };
+const ORDER = ["ios", "android", "desktop"];
+const LABELS = { ios: "iOS · IPA", android: "安卓 · APK", desktop: "桌面端" };
 
 const PERMS = [
   ["internet", "网络访问", true],
@@ -676,7 +769,7 @@ function explainHttp(status, raw){
   return (m[status] || ("HTTP " + status)) + (s ? "（" + s.slice(0, 120) + "）" : "");
 }
 
-function validate(section, targets){
+function validate(section, targets, kind){
   if(!/^https?:\/\/[^\s]+$/i.test(section.webUrl))
     return "网站网址要写成完整地址：以 http:// 或 https:// 开头，中间不能有空格";
   if(!section.name) return "应用标识不能为空（英文 / 数字 / 横线）";
@@ -686,25 +779,34 @@ function validate(section, targets){
     return "包名要像 com.公司.应用 这样：只能英文、数字、横线，用点分隔";
   if(section.version && !/^\d+(\.\d+)*$/.test(section.version)) return "版本号只能填数字和点，例如 1.0.0";
   if(section.lock.enabled && !section.lock.password) return "启用了启动密码锁，但密码没填";
-  if(isDesktop() && !Object.keys(targets).some(k => targets[k]))
+  if((kind || plat().kind) === "desktop" && !Object.keys(targets).some(k => targets[k]))
     return "桌面端至少要勾选一个要编译的系统";
   return "";
 }
 
-$("packBtn").onclick = async () => {
+function setBusy(on){
+  ["packBtn", "packAllBtn", "readBtn", "segIos", "segAndroid", "segDesktop"].forEach(id => {
+    const b = $(id);
+    if(b) b.disabled = !!on;
+  });
+}
+
+async function packCurrent(opts){
+  opts = opts || {};
   const form = readForm();
   const token = $("token").value.trim();
-  if(!token){ alert("请先填写令牌"); return; }
+  if(!token){ alert("请先填写令牌"); return "未开始（缺少令牌）"; }
   const bad = validate(form.section, form.targets);
-  if(bad){ alert(bad); log("检查没通过：" + bad); return; }
+  if(bad){ alert(bad); log("检查没通过：" + bad); return "未开始（" + bad + "）"; }
 
   userCancelled = false;
   settings.token = token;
   saveCurrent();
 
-  $("packBtn").disabled = true;
+  if(!opts.batch) setBusy(true);
   $("result").style.display = "none";
-  log("===== 开始打包（" + (platform === "ios" ? "iOS" : platform === "android" ? "安卓" : "桌面端") + "） =====");
+  log("===== 开始打包（" + LABELS[platform] +
+      (opts.batch ? "，第 " + opts.index + "/3 端" : "") + "） =====");
   try{
     const { owner, repo, section, targets } = form;
     const sectionKey = plat().section;
@@ -820,7 +922,7 @@ $("packBtn").onclick = async () => {
         }
         if(conclusion === "cancelled") log("提示：多是 Mac 机器排队过久被自动取消，过几分钟再点一次打包即可。");
         if(conclusion === "failure") log("提示：点「刷新监控」可看仓库最近一次编译状态，去 Actions 页面能看到具体哪一步红了。");
-        return;
+        return "未成功（" + conclusion + "）";
       }
       break;
     }
@@ -838,11 +940,85 @@ $("packBtn").onclick = async () => {
     }
     log("安装包已生成：" + pkg.name);
     log("===== 全部完成 =====");
+    return "成功：" + pkg.name;
   }catch(e){
     log("出错：" + e.message);
+    return "出错：" + e.message;
   }finally{
-    $("packBtn").disabled = false;
+    if(!opts.batch) setBusy(false);
     $("cancelBtn").style.display = "none";
+  }
+}
+
+$("packBtn").onclick = () => { packCurrent(); };
+
+// ===== 一键打包三端：按 iOS → 安卓 → 桌面 顺序依次跑完 =====
+$("packAllBtn").onclick = async () => {
+  const token = $("token").value.trim();
+  if(!token){ alert("请先填写令牌"); return; }
+  saveCurrent();
+
+  // 先整体检查一遍，缺什么一次说清楚，不要跑到一半才停
+  const problems = [];
+  const plan = ORDER.map(k => {
+    const sec = Object.assign({}, (settings.platforms || {})[k] || {});
+    if(sharedMode) Object.assign(sec, pickShared(settings.shared || {}));
+    let tg = ((settings.platforms || {})[k] || {}).targets || {};
+    // 桌面端第一次用还没存过目标系统时，按界面默认值算（Windows 64 位 + Mac 苹果芯片）
+    if(PLATFORMS[k].kind === "desktop" && !Object.keys(tg).length)
+      tg = { build_windows_x86_64: true, build_macos_aarch64: true };
+    const err = validate(sec, tg, PLATFORMS[k].kind);
+    if(err) problems.push("· " + LABELS[k] + "：" + err);
+    return { key: k, err: err };
+  });
+  const ready = plan.filter(p => !p.err);
+  if(!ready.length){
+    alert("三端信息都不完整，先补齐再一键打包：\n\n" + problems.join("\n") +
+          "\n\n提示：切到对应平台把包名 / 版本 / 目标系统填一次，工具会记住。");
+    log("一键打包已取消，需要先补：" + problems.join("；"));
+    return;
+  }
+  if(problems.length){
+    // 有的端还没配好：问一句，只跑配好的那几端，别让人白等
+    const go = confirm("这些端还没配好：\n" + problems.join("\n") +
+      "\n\n【确定】只打包已经配好的 " + ready.length + " 端（" + ready.map(p => LABELS[p.key]).join("、") + "）" +
+      "\n【取消】先回去把缺的填上");
+    if(!go){ log("已取消。缺的信息：" + problems.join("；")); return; }
+  }
+
+  setBusy(true);
+  const back = platform;
+  const summary = [];
+  log("");
+  log("▓▓▓ 一键打包开始，共 " + ready.length + " 端：" + ready.map(p => LABELS[p.key]).join(" → ") +
+      "；中途可以点「取消当前排队任务」 ▓▓▓");
+  try{
+    for(let i = 0; i < ready.length; i++){
+      const k = ready[i].key;
+      switchPlatform(k);
+      if(sharedMode && settings.shared){
+        // 共用字段再兜一次，保证三端用的是同一份网址 / 名字 / 权限 / 密码锁
+        const sh = pickShared(settings.shared);
+        $("webUrl").value = sh.webUrl || $("webUrl").value;
+        $("showName").value = sh.showName || $("showName").value;
+        $("name").value = sh.name || $("name").value;
+      }
+      const st = await packCurrent({ batch: true, index: i + 1 });
+      summary.push(LABELS[k] + " → " + st);
+      log("【" + LABELS[k] + "】" + st);
+    }
+  }catch(e){
+    summary.push("中断：" + e.message);
+    log("批量打包中断：" + e.message);
+  }finally{
+    setBusy(false);
+    try{ switchPlatform(back); }catch(e){}
+    log("");
+    log("▓▓▓ 一键打包结束 ▓▓▓");
+    summary.forEach(s => log("  " + s));
+    const okCount = summary.filter(s => s.indexOf("成功") >= 0).length;
+    log("结果：成功 " + okCount + " / " + ready.length + "。失败的可以单独切过去点「保存配置并云端打包」重来。");
+    if(problems.length) log("未参与本次打包：" + problems.join("；"));
   }
 };
 
