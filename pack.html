@@ -806,6 +806,12 @@ async function packCurrent(opts){
     $("version").value = "1.0.0";
     log("版本号是空的，已按 1.0.0 打包（下次记得自己填）。");
   }
+  if(!$("id").value.trim()){
+    const base = ($("name").value.trim() || "app").toLowerCase().replace(/[^a-z0-9]/g, "") || "app";
+    const guess = "com." + base + ".app";
+    $("id").value = guess;
+    log("包名是空的，已自动补成 " + guess + "（想用自己的就改一下再打包）。");
+  }
   const form = readForm();
   const token = $("token").value.trim();
   if(!token){ alert("请先填写令牌"); return "未开始（缺少令牌）"; }
