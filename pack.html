@@ -800,6 +800,12 @@ function setBusy(on){
 async function packCurrent(opts){
   opts = opts || {};
   if(packing) return "已在打包中，请等这次跑完";
+  // 版本号留空会让云端编译直接报 "Could not determine package name and version"，
+  // 所以这里兜一个默认值，并在日志里说明。
+  if(!$("version").value.trim()){
+    $("version").value = "1.0.0";
+    log("版本号是空的，已按 1.0.0 打包（下次记得自己填）。");
+  }
   const form = readForm();
   const token = $("token").value.trim();
   if(!token){ alert("请先填写令牌"); return "未开始（缺少令牌）"; }
