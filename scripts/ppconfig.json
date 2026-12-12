@@ -159,14 +159,14 @@
             "setSupportZoom": false,
             "clearCache": false
         },
-        "clearCache": false
+        "clearCache": true
     },
     "ios": {
-        "name": "museai",
-        "showName": "muse",
-        "version": "1.0.0",
-        "webUrl": "https://muse.ai/",
-        "id": "com.muae.app",
+        "name": "xui",
+        "showName": "3X-Ui 管理面板",
+        "version": "1.1.1",
+        "webUrl": "https://62-84-164-35.sslip.io:23970/app/panel",
+        "id": "com.xuiapp",
         "icon": "./app-icon.png",
         "desc": "打包仅限个人使用，请勿传播或商业用途，否则后果自负",
         "pubBody": "打包仅限个人使用，请勿传播或商业用途，否则后果自负",
@@ -189,7 +189,7 @@
             "phone": false,
             "backgroundAudio": false,
             "overlay": false,
-            "disableCache": false
+            "disableCache": true
         },
         "externalLink": "browser",
         "lock": {
